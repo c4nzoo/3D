@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0e0f13">
+<title>Druckzeit-Rechner</title>
+<style>
+  :root {
+    --bg: #0e0f13;
+    --card: #171920;
+    --line: #262a35;
+    --text: #f2f3f7;
+    --muted: #8b90a0;
+    --accent: #3ddc84;
+    --accent-dim: rgba(61, 220, 132, 0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 48px;
+  }
+  main { width: 100%; max-width: 440px; }
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; margin-bottom: 24px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  label.title {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .row { display: flex; gap: 10px; align-items: center; }
+
+  input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 600;
+    padding: 12px;
+    outline: none;
+    font-family: inherit;
+    -webkit-appearance: none;
+  }
+  input:focus { border-color: var(--accent); }
+  input[type="time"] { color-scheme: dark; }
+
+  .btn-now {
+    flex-shrink: 0;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: none;
+    border-radius: 12px;
+    padding: 0 16px;
+    height: 50px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .dur { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .dur div { text-align: center; }
+  .dur input { text-align: center; }
+  .dur span { display: block; font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .paste { margin-top: 12px; }
+  .paste input { font-size: 15px; font-weight: 500; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .result {
+    background: linear-gradient(145deg, #13261c, #171920 70%);
+    border-color: rgba(61, 220, 132, 0.35);
+    text-align: center;
+    padding: 26px 18px;
+  }
+  .result .label { font-size: 13px; color: var(--muted); }
+  .result .time {
+    font-size: 64px;
+    font-weight: 800;
+    letter-spacing: -2px;
+    color: var(--accent);
+    line-height: 1.1;
+    margin: 6px 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .result .day { font-size: 16px; font-weight: 600; }
+  .result .total { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .presets button {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .presets button:active { border-color: var(--accent); }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🖨️ Druckzeit-Rechner</h1>
+  <p class="sub">Wann ist mein 3D-Druck fertig?</p>
+
+  <div class="card">
+    <label class="title" for="start">Druckstart</label>
+    <div class="row">
+      <input type="time" id="start">
+      <button class="btn-now" id="now">Jetzt</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="title">Druckzeit laut Slicer</label>
+    <div class="dur">
+      <div><input type="number" id="h" min="0" inputmode="numeric" placeholder="0"><span>Stunden</span></div>
+      <div><input type="number" id="m" min="0" inputmode="numeric" placeholder="0"><span>Minuten</span></div>
+      <div><input type="number" id="s" min="0" inputmode="numeric" placeholder="0"><span>Sekunden</span></div>
+    </div>
+    <div class="paste">
+      <input type="text" id="paste" placeholder="oder einfügen, z. B. 3h12m5s">
+      <p class="hint">Versteht Formate wie „3h12m“, „1d 2h“, „45m30s“ oder „2:15:00“.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="title">Puffer (Aufheizen, Kalibrieren)</label>
+    <div class="presets" id="buffer">
+      <button data-min="0">0 min</button>
+      <button data-min="5">+5 min</button>
+      <button data-min="10">+10 min</button>
+      <button data-min="15">+15 min</button>
+    </div>
+  </div>
+
+  <div class="card result">
+    <div class="label">Fertig um ca.</div>
+    <div class="time" id="end">--:--</div>
+    <div class="day" id="day">Druckzeit eingeben</div>
+    <div class="total" id="total"></div>
+  </div>
+
+  <footer>Canzo · Druckzeit-Rechner</footer>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const startEl = $("start"), hEl = $("h"), mEl = $("m"), sEl = $("s"), pasteEl = $("paste");
+  let bufferMin = 0;
+  const weekdays = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+
+  const pad = n => String(n).padStart(2, "0");
+
+  function setNow() {
+    const d = new Date();
+    startEl.value = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    calc();
+  }
+
+  // Slicer-Text in Stunden/Minuten/Sekunden umwandeln
+  function parseDuration(txt) {
+    txt = txt.toLowerCase().replace(/,/g, ".").trim();
+    if (!txt) return null;
+    const colon = txt.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+    if (colon) return { h: +colon[1], m: +colon[2], s: +(colon[3] || 0) };
+    let d = 0, h = 0, m = 0, s = 0, found = false;
+    const re = /(\d+(?:\.\d+)?)\s*(d|tag|tage|h|std|stunden?|m|min|minuten?|s|sek|sekunden?)/g;
+    let x;
+    while ((x = re.exec(txt))) {
+      found = true;
+      const v = parseFloat(x[1]), u = x[2];
+      if (u.startsWith("d") || u.startsWith("tag")) d += v;
+      else if (u.startsWith("h") || u.startsWith("st")) h += v;
+      else if (u.startsWith("m")) m += v;
+      else s += v;
+    }
+    if (!found) return null;
+    let total = Math.round(d * 86400 + h * 3600 + m * 60 + s);
+    return { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60), s: total % 60 };
+  }
+
+  function calc() {
+    const h = parseInt(hEl.value) || 0, m = parseInt(mEl.value) || 0, s = parseInt(sEl.value) || 0;
+    const totalSec = h * 3600 + m * 60 + s + bufferMin * 60;
+
+    if (!startEl.value || totalSec === 0) {
+      $("end").textContent = "--:--";
+      $("day").textContent = "Druckzeit eingeben";
+      $("total").textContent = "";
+      save();
+      return;
+    }
+
+    const [sh, sm] = startEl.value.split(":").map(Number);
+    const start = new Date();
+    start.setHours(sh, sm, 0, 0);
+    const end = new Date(start.getTime() + totalSec * 1000);
+
+    $("end").textContent = pad(end.getHours()) + ":" + pad(end.getMinutes());
+
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const endDay = new Date(end); endDay.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((endDay - today) / 86400000);
+    let dayTxt;
+    if (diffDays === 0) dayTxt = "Heute";
+    else if (diffDays === 1) dayTxt = "Morgen";
+    else if (diffDays === 2) dayTxt = "Übermorgen";
+    else dayTxt = weekdays[end.getDay()] + ", " + pad(end.getDate()) + "." + pad(end.getMonth() + 1) + ".";
+    $("day").textContent = diffDays <= 2 ? dayTxt + ", " + weekdays[end.getDay()] : dayTxt;
+
+    const th = Math.floor(totalSec / 3600), tm = Math.floor((totalSec % 3600) / 60);
+    let t = "Gesamt: " + th + " h " + tm + " min";
+    if (bufferMin) t += " (inkl. " + bufferMin + " min Puffer)";
+    $("total").textContent = t;
+    save();
+  }
+
+  function save() {
+    try {
+      localStorage.setItem("druckzeit", JSON.stringify({ h: hEl.value, m: mEl.value, s: sEl.value, b: bufferMin }));
+    } catch (e) {}
+  }
+
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem("druckzeit") || "{}");
+      hEl.value = d.h || ""; mEl.value = d.m || ""; sEl.value = d.s || "";
+      bufferMin = d.b || 0;
+    } catch (e) {}
+  }
+
+  function markBuffer() {
+    document.querySelectorAll("#buffer button").forEach(b => {
+      const on = +b.dataset.min === bufferMin;
+      b.style.borderColor = on ? "var(--accent)" : "";
+      b.style.color = on ? "var(--accent)" : "";
+    });
+  }
+
+  $("now").addEventListener("click", setNow);
+  [startEl, hEl, mEl, sEl].forEach(el => el.addEventListener("input", calc));
+  pasteEl.addEventListener("input", () => {
+    const r = parseDuration(pasteEl.value);
+    if (r) { hEl.value = r.h || ""; mEl.value = r.m || ""; sEl.value = r.s || ""; calc(); }
+  });
+  document.querySelectorAll("#buffer button").forEach(b =>
+    b.addEventListener("click", () => { bufferMin = +b.dataset.min; markBuffer(); calc(); })
+  );
+
+  load();
+  markBuffer();
+  setNow();
+</script>
+</body>
+</html>
